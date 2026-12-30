@@ -4,7 +4,7 @@ You are setting up a VM as a hacking lab, usually from the user's own computer. 
 
 **Ask the three questions in step 1, then don't ask anything else.** Don't ask what the lab is for. After the questions, the user pastes one command and types the VM's password. You do the rest. Only stop for something in this document that says to stop.
 
-**Never change the user's AI agent.** Don't add skills, plugins, MCP servers or anything like them to it, on their computer or in the VM. The one exception is when the user asks you to add or finish their AI add-ons. Then follow [Adding AI add-ons](#adding-ai-add-ons). Only use `ai`, or the name of an AI tool, with `--with` when the user picked it.
+**Never change the user's AI agent.** Don't add skills, plugins, MCP servers or anything like them to it, on their computer or in the VM. The one exception is when the user asks you to add or finish their AI add-ons. Then follow [Adding AI add-ons](#adding-ai-add-ons). Only use `ai`, or the name of an AI tool, with `--with` when the user picked it. When they pick Pi and its config, `setup.sh` installs Pi-Bolt and their pi-settings for them; leave that config alone yourself.
 
 ## 1. Ask how they want it
 
@@ -26,8 +26,9 @@ Ask all three questions at once, as multiple choice. Use your multiple choice qu
 - **Not now:** they can add it later.
 - **T3 Code and the AI tools:** T3 Code is an app inside the VM for agents like Claude Code and Codex. They sign in there with their own account. The tools are the ones in the AI section of `README.md`.
 - **Only T3 Code.**
+- **Pi and its config:** Pi-Bolt, a coding agent they run in a terminal, with their own settings from the pi-settings repo. It works without a desktop, so offer it on a server too.
 
-On a server, offer only **Not now** and **The AI tools**, because T3 Code needs a desktop. The script leaves out whatever else needs one.
+On a server, offer only **Not now**, **The AI tools**, **Pi and its config** and pick-your-own, because T3 Code needs a desktop. The script leaves out whatever else needs one.
 
 Their answers become options for `setup.sh`:
 
@@ -41,8 +42,9 @@ Their answers become options for `setup.sh`:
 | Not now | Nothing to add |
 | T3 Code and the AI tools | `--with ai` |
 | Only T3 Code | `--with t3code` |
+| Pi and its config | `--with pi` |
 
-`all` never includes AI, so all of both is `--with all,ai`. Don't offer them one by one. If they ask for only some, `--with` also takes packs (`notes`, `code`, `network`, `terminal`) and single tools, like `--with notes,socat`. The AI ones are `t3code`, `promptfoo`, `burp-mcp`, `ghidra-mcp`, `fourfold`, `cloudflare-audit` and `trailofbits`. The script remembers the choices, so don't ask again when you update.
+`all` never includes AI, so all of both is `--with all,ai`. Don't offer them one by one. If they ask for only some, `--with` also takes packs (`notes`, `code`, `network`, `terminal`) and single tools, like `--with notes,socat`. The AI ones are `t3code`, `promptfoo`, `burp-mcp`, `ghidra-mcp`, `fourfold`, `cloudflare-audit` and `trailofbits`; `pi` installs Pi-Bolt with edubrunaldi's pi-settings and is not part of `ai`. The script remembers the choices, so don't ask again when you update.
 
 ## 2. Run the script
 
@@ -105,6 +107,7 @@ Don't scan, attack or send requests to anything to test a tool.
 **Left for the user:**
 
 - **AI, if they picked it:** opening T3 Code and signing in to their agent. `hacking-lab info` has a section called AI with their picks and the message to paste. Tell them T3 Code starts on Full access, where the agent runs commands without asking, and that Supervised is under Settings > Threads > Permissions. Never change that setting for them.
+- **Pi, if they picked it:** typing `pi-bolt` in a terminal and signing in to a model provider. Its extensions and skills come from their pi-settings, already installed. Don't edit that config for them.
 - **Burp Suite extensions:** Autorize, HUNT, HTTP Request Smuggler, CSPT and gRPC-Web Coder. They're added from inside Burp. Titus has one as well, already downloaded: Extensions > Add, then `~/tools/titus/titus-burp.jar`.
 - **Browser extension:** DOMLogger++.
 - **Tools that need a public server:** ezXSS and OOB-Server. Don't set these up in the VM. On a VPS they're still the user's to set up, because they need a domain.

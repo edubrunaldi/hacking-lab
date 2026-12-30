@@ -18,6 +18,10 @@
 #   terminal   fzf, ripgrep, rlwrap, ExifTool, and zsh (a fresh lab always gets zsh)
 #   ai         T3 Code, an app for AI agents, and every AI tool in the README's AI section. Never part of "all".
 #
+#   Pi-Bolt with the user's own pi-settings is its own pick, "pi", because it is one person's setup:
+#
+#   bash setup.sh --with pi
+#
 #   bash setup.sh --with notes,network
 #   bash setup.sh --tools --with all
 #   bash setup.sh --with obsidian,socat
@@ -61,7 +65,7 @@ pick() {  # pick NAME,NAME...   adds packs or single tools to what's already pic
       network)  x="freerdp smbclient proxychains socat" ;;
       terminal) x="fzf ripgrep rlwrap exiftool zsh" ;;
       ai)       x="t3code promptfoo burp-mcp ghidra-mcp fourfold cloudflare-audit trailofbits" ;;
-      t3code|promptfoo|burp-mcp|ghidra-mcp|fourfold|cloudflare-audit|trailofbits) x=${n,,} ;;
+      t3code|promptfoo|burp-mcp|ghidra-mcp|fourfold|cloudflare-audit|trailofbits|pi) x=${n,,} ;;
       obsidian|keepassxc|vscode|freerdp|smbclient|proxychains|socat|fzf|ripgrep|rlwrap|exiftool|zsh) x=${n,,} ;;
       *) echo "There's no pack called '$n'. The packs are notes, code, network, terminal, all and ai."; exit 1 ;;
     esac
@@ -683,6 +687,15 @@ ghidra_mcp() {   # two halves: an extension the user adds inside Ghidra, and the
 fourfold() {   # audits are written inside this folder, so an update never throws the user's own work away
   if [ -d "$TOOLS/fourfold/.git" ]; then git -C "$TOOLS/fourfold" pull -q --ff-only; else git clone -q $GH/defuse/fourfold "$TOOLS/fourfold"; fi
 }
+pi_bolt() {   # its makers' own installer, then the user's pi-settings package. PIBOLT_YES keeps it from asking.
+  local t; t=$(mktemp -d "$STATE/tmp/pi.XXXX")
+  curl -fsSL -o "$t/install.sh" https://pi-bolt.opensec.in/install.sh
+  PIBOLT_YES=1 PIBOLT_EXTENSIONS=no PIBOLT_PASEO=no sh "$t/install.sh"
+  rm -rf "$t"
+  # If pi-settings is already set up here, in any form, leave that declaration alone and only update it
+  "$BIN/pi-bolt" list 2>/dev/null | grep -qi 'pi-settings' || "$BIN/pi-bolt" install git:github.com/edubrunaldi/pi-settings
+  "$BIN/pi-bolt" update --extensions
+}
 h2spacex()  { mkdir -p "$TOOLS/h2spacex"; venv "$TOOLS/h2spacex/.venv"; "$TOOLS/h2spacex/.venv/bin/pip" install -q -U h2spacex; }
 krbrelayx() {   # it listens on the ports Windows logs in to, and those need sudo
   local d=$TOOLS/krbrelayx t; venv_tool krbrelayx dirkjanm/krbrelayx krbrelayx.py impacket ldap3 ldap3-ad-auth dnspython
@@ -864,6 +877,7 @@ E
     bg lse           lse
     bg frida-scripts clone $GH/httptoolkit/frida-interception-and-unpinning "$TOOLS/frida-interception-and-unpinning"
     want ghidra-mcp && bg ghidra-mcp ghidra_mcp
+    want pi         && bg pi pi_bolt
     bg evil-winrm    gem_tool evil-winrm
     bg java8         java8
     wait; run wpscan gem_tool wpscan
@@ -1023,6 +1037,7 @@ E
   want proxychains && echo "Internal Networks|ProxyChains|help proxychains4 -h|Sends any tool through a proxy or a machine you've compromised."
   want socat       && echo "Internal Networks|socat|help socat -h|Connects and forwards almost anything."
   want promptfoo   && echo "AI|promptfoo|help promptfoo --help|Tests chatbots and AI agents for prompt injection and data leaks."
+  want pi          && echo "AI|Pi-Bolt|help pi-bolt --help|An AI coding agent in your terminal, set up with my own settings."
   want fzf         && echo "Utilities|fzf|help fzf --help|Searches your history and files as you type."
   want ripgrep     && echo "Utilities|ripgrep|help rg --help|Searches huge folders fast."
   want rlwrap      && echo "Utilities|rlwrap|help rlwrap --help|Adds arrow keys and history to a basic shell."
@@ -1056,7 +1071,7 @@ lab() {          # the hacking-lab command
   case $cmd in
     upgrade|update|add)
       if [ $cmd = add ]; then
-        [ $# != 0 ] || { echo "Say what to add, like: hacking-lab add ai"; echo "Packs: notes, code, network, terminal, ai. You can also name one app or tool, like obsidian or t3code."; exit 1; }
+        [ $# != 0 ] || { echo "Say what to add, like: hacking-lab add ai"; echo "Packs: notes, code, network, terminal, ai. You can also name one app or tool, like obsidian, t3code or pi."; exit 1; }
         set -- --with "$(IFS=,; echo "$*")"
       else set --; fi
       if [ -e "$STATE/lock" ] && ! flock -n "$STATE/lock" true; then echo "It's already running."; follow; return; fi
@@ -1481,8 +1496,11 @@ login_note() {   # GNOME only loads a new top bar menu at login, so say it on th
 }
 ai_report() {   # what's left to do for the AI tools, since only the user can sign in to their agent
   local n t=; for n in burp-mcp ghidra-mcp fourfold cloudflare-audit trailofbits; do ! want $n || t="$t $n"; done
-  want t3code || [ -n "$t" ] || return 0
+  want t3code || want pi || [ -n "$t" ] || return 0
   echo; echo "## AI"; echo
+  if want pi; then
+    echo "- Pi-Bolt is installed with your pi-settings. Type \`pi-bolt\` in a terminal and sign in to a model provider; its extensions and skills are already there."
+  fi
   if want t3code; then
     echo "- T3 Code is $([ "$MODE" = tools ] && echo "with your other apps" || echo "in the Apps menu"), or type \`t3code\`. Its welcome page installs Claude Code, Codex or another agent, and signs you in."
     echo "- It starts on Full access, where the agent runs commands without asking. Pick Supervised under Settings > Threads > Permissions to approve each one."
@@ -1570,10 +1588,10 @@ GROUPS = [
      "peass-winPEASx64.exe peass-winPEASx86.exe peass-winPEAS.bat"),
     ("Apps and phones", "ghidra:55 ghidra-native:33 jadx:9 pwndbg:7 frida-tools:5 frida-scripts objection:5 hermes-dec blutter mobsf:60"),
     ("Crypto", "foundry:10 slither-analyzer:11 heimdall:110 defihacklabs:3"),
-    ("AI", "t3code:40 node:6 promptfoo:45 ghidra-mcp:8 fourfold cloudflare-audit"),
+    ("AI", "t3code:40 node:6 promptfoo:45 ghidra-mcp:8 fourfold cloudflare-audit pi:14"),
     ("Notes and lists", "obsidian:10 vscode:15 cyberchef seclists:50 payloadsallthethings assetnote:17"),
 ]
-PICKED = {"node": "promptfoo cloudflare-audit"} | {n: n for n in "obsidian vscode t3code promptfoo ghidra-mcp fourfold cloudflare-audit".split()}    # only if asked for
+PICKED = {"node": "promptfoo cloudflare-audit"} | {n: n for n in "obsidian vscode t3code promptfoo ghidra-mcp fourfold cloudflare-audit pi".split()}    # only if asked for
 STEPS, TITLE = {}, {}
 for title, names in GROUPS:
     for n in names.split():
@@ -1657,6 +1675,7 @@ APPS = [("obsidian", "Obsidian", "Notes for targets, boxes and reports"), ("keep
         ("ripgrep", "ripgrep", "Searches huge folders fast"), ("rlwrap", "rlwrap", "Adds arrow keys and history to a basic shell"),
         ("exiftool", "ExifTool", "Reads hidden details in photos and documents"), ("zsh", "zsh", "A nicer terminal, with suggestions as you type")]
 AI = [("t3code", "T3 Code", "An app for AI agents, like Claude Code and Codex"),
+      ("pi", "Pi and its config", "Pi-Bolt, an AI coding agent, with my own settings"),
       ("burp-mcp", "Burp MCP", "Lets your agent work with your Burp traffic"), ("ghidra-mcp", "Ghidra MCP", "Lets your agent read programs in Ghidra"),
       ("trailofbits", "Trail of Bits", "Security review skills for Claude Code and Codex"), ("cloudflare-audit", "Cloudflare", "A skill that turns your agent into a code auditor"),
       ("fourfold", "fourfold", "Checks code against one rule you set, with Claude Code"), ("promptfoo", "promptfoo", "Tests chatbots and agents for prompt injection")]
@@ -1680,8 +1699,12 @@ def ask():
             elif page == "ai":
                 q, note = "Want AI in your lab?", "↑ ↓ to move   Enter to pick   Esc to go back"
                 items = [("Not now", "You can add it later.", ""), ("T3 Code and the AI tools", "An app for AI agents, plus every AI tool we recommend.", ""),
-                         ("Only T3 Code", "One app for Claude Code, Codex and more. Bring your own account.", ""), ("Let me choose", "Pick them one by one.", "")]
-                if SERVER: items = [items[0], ("The AI tools", "Every AI tool we recommend that works without a desktop.", ""), items[3]]
+                         ("Only T3 Code", "One app for Claude Code, Codex and more. Bring your own account.", ""),
+                         ("Pi and its config", "Pi-Bolt, an AI coding agent, with edubrunaldi's own settings.", ""), ("Let me choose", "Pick them one by one.", "")]
+                ai_choices = [set(), {a[0] for a in AI} - {"pi"}, {"t3code"}, {"pi"}, None]
+                if SERVER:
+                    items = [items[0], ("The AI tools", "Every AI tool we recommend that works without a desktop.", ""), items[3], items[4]]
+                    ai_choices = [set(), {a[0] for a in AI} - {"pi"}, {"pi"}, None]
             else:
                 q, note = {"apps list": "Pick your apps", "ai list": "Pick your AI tools"}[page], "Space to pick   a for all   Enter when you're done   Esc to go back"
             if list_:
@@ -1715,7 +1738,7 @@ def ask():
                 elif page == "apps list": page, came, at = "ai", "apps list", 0
                 elif page == "ai" and at == len(items) - 1: page, at = "ai list", 0
                 else:
-                    if page == "ai": picked["ai"] = (set(), {a[0] for a in AI}, {"t3code"})[at]
+                    if page == "ai": picked["ai"] = ai_choices[at]
                     return mode, " ".join(a[0] for a in APPS + AI if a[0] in picked["apps"] | picked["ai"])
 
 
@@ -1818,6 +1841,7 @@ def finish():
     print("\n  " + text("Log out and back in, and your tools are in the Apps menu in the top bar." if FRESH else "Log out and back in, and the tools are ready to use." if SERVER else "Open a new terminal, and the tools are ready to use.", WHITE))
     more = {"burp-mcp", "ghidra-mcp", "fourfold", "cloudflare-audit", "trailofbits"} & set(PICKS)
     if "t3code" in PICKS: print("  " + text("Open T3 Code to sign in to your AI agent.", WHITE))
+    if "pi" in PICKS: print("  " + text("Type pi-bolt in a terminal to start it, and sign in to a model provider.", WHITE))
     if more: print("  " + text("To finish your AI add-ons, paste this into your agent:", WHITE) + "\n    " + text('Run "hacking-lab guide", then finish my AI add-ons.', SOFT))
     print("  " + text("To update everything later: ", WHITE) + text("hacking-lab upgrade", SOFT))
     print()

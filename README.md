@@ -118,7 +118,7 @@ You can add any of these packs to each one. A server skips the apps that need a 
 - **code** - [VS Code](https://code.visualstudio.com), for reading source code and writing your own tools.
 - **network** - [FreeRDP](https://www.freerdp.com) and [smbclient](https://www.samba.org) for Windows machines, [ProxyChains](https://github.com/rofl0r/proxychains-ng) to send any tool through a proxy, and [socat](http://www.dest-unreach.org/socat/) to connect and forward almost anything.
 - **terminal** - [fzf](https://github.com/junegunn/fzf) and [ripgrep](https://github.com/BurntSushi/ripgrep) for fast searching, [rlwrap](https://github.com/hanslub42/rlwrap) for history in basic shells, and [ExifTool](https://exiftool.org) for hidden details in files. It adds [zsh](https://www.zsh.org) too, which a fresh lab always has.
-- **ai** - [T3 Code](https://t3.codes), an app for AI agents like Claude Code and Codex, and the tools in the [AI](#ai) section.
+- **ai** - [T3 Code](https://t3.codes), an app for AI agents like Claude Code and Codex, and the tools in the [AI](#ai) section. Pi-Bolt with your own pi-settings has its own name, `pi`, so it is never part of `ai` or `all`.
 
 ### With the script (recommended)
 
@@ -143,7 +143,7 @@ bash setup.sh --tools --with all
 bash setup.sh --fresh --with all,ai
 ```
 
-`all` is every pack except `ai`, so you only get AI tools when you ask for them. You can also name one app or tool, like `--with obsidian,t3code`.
+`all` is every pack except `ai`, so you only get AI tools when you ask for them. You can also name one app or tool, like `--with obsidian,t3code` or `--with pi`.
 
 After a fresh lab, log out and back in to see the Apps menu.
 
@@ -392,7 +392,7 @@ Each of these goes deep on one kind of bug. The labels are from the [OWASP Top 1
 
 ## AI
 
-The setup asks if you want AI in your lab. You can take everything here, only T3 Code, a few you pick, or nothing. Already set up without it? Run `hacking-lab add ai`, or name the ones you want, like `hacking-lab add t3code promptfoo`.
+The setup asks if you want AI in your lab. You can take everything here, only T3 Code, Pi with its own settings, a few you pick, or nothing. Already set up without it? Run `hacking-lab add ai`, or name the ones you want, like `hacking-lab add t3code promptfoo` or `hacking-lab add pi`.
 
 **[T3 Code](https://t3.codes) is one app for your AI agents.** It's free and [open source](https://github.com/pingdotgg/t3code), and it runs Claude Code, Codex and others with the account you already have. To get started:
 
@@ -412,6 +412,7 @@ Your agent connects the ones you picked and walks you through any clicks in Burp
 - [Cloudflare security-audit-skill](https://github.com/cloudflare/security-audit-skill) - Turns your coding agent into a code auditor, and has a second agent check every finding. Works with Claude Code, Codex, OpenCode and more.
 - [promptfoo](https://github.com/promptfoo/promptfoo) - Tests chatbots and AI agents for prompt injection, jailbreaks and data leaks.
 - [Trail of Bits skills](https://github.com/trailofbits/skills) - Security review and audit skills for Claude Code and Codex.
+- [Pi-Bolt](https://github.com/opensec-git/Pi-Bolt) with [pi-settings](https://github.com/edubrunaldi/pi-settings) - A coding agent that runs in your terminal, set up with my own extensions, skills and prompt templates. Pick `pi` for it: it works without a desktop, and you sign in to a model provider with your own account.
 
 ## Wordlists and payloads
 
