@@ -66,7 +66,7 @@ pick() {  # pick NAME,NAME...   adds packs or single tools to what's already pic
       terminal) x="fzf ripgrep rlwrap exiftool zsh" ;;
       ai)       x="t3code promptfoo burp-mcp ghidra-mcp fourfold cloudflare-audit trailofbits" ;;
       t3code|promptfoo|burp-mcp|ghidra-mcp|fourfold|cloudflare-audit|trailofbits|pi) x=${n,,} ;;
-      obsidian|keepassxc|vscode|freerdp|smbclient|proxychains|socat|fzf|ripgrep|rlwrap|exiftool|zsh) x=${n,,} ;;
+      obsidian|keepassxc|vscode|freerdp|smbclient|proxychains|socat|fzf|ripgrep|rlwrap|exiftool|zsh|ghostty) x=${n,,} ;;      # ghostty and zsh are always installed, so naming them is fine
       *) echo "There's no pack called '$n'. The packs are notes, code, network, terminal, all and ai."; exit 1 ;;
     esac
     for x in $x; do case " $PICKS " in *" $x "*) ;; *) PICKS="${PICKS:+$PICKS }$x" ;; esac; done
@@ -467,10 +467,24 @@ big_part() {
     command -v snap > /dev/null || apt-get -y -q -o DPkg::Lock::Timeout=600 install snapd      # small servers leave it out
     snap install chromium
   }
+  ghostty() {    # Ubuntu 26.04 and newer have it in apt. Older Ubuntu and Debian take the .deb ghostty.org's Ubuntu page points to.
+    if has_pkg ghostty; then apt-get -y -q -o DPkg::Lock::Timeout=600 install ghostty
+    else
+      local t; t=$(mktemp -d)
+      curl -fsSL -o "$t/install.sh" https://raw.githubusercontent.com/mkasberg/ghostty-ubuntu/HEAD/install.sh
+      ( cd "$t" && bash ./install.sh )        # it downloads and installs the .deb in the folder it runs in, and its own package registers x-terminal-emulator
+      rm -rf "$t"
+    fi
+    # Ctrl+Alt+T, the Apps menu and anything else that asks for x-terminal-emulator get Ghostty
+    if update-alternatives --query x-terminal-emulator 2>/dev/null | grep -qxF 'Alternative: /usr/bin/ghostty'; then
+      update-alternatives --set x-terminal-emulator /usr/bin/ghostty
+    fi
+  }
   [ -n "$SERVER" ] || step juice-shop juice
   want t3code   && step t3code t3code
   want obsidian && step obsidian obsidian
   want vscode   && step vscode vscode
+  [ -n "$SERVER" ] || step ghostty ghostty
   step chromium chromium      # pphack drives it
   [ -n "$SERVER" ] || step bloodhound bloodhound
   [ -n "$SERVER" ] || step mobsf docker pull -q opensecurity/mobile-security-framework-mobsf:latest
@@ -803,6 +817,8 @@ user_part() {
   run shell-path shell_path
   run sandbox sandbox_command
   [ "$MODE" = tools ] || { run look look set; run homepage home_page; run fastfetch fastfetch_logo set; }
+  # Ghostty is the default terminal: the Ctrl+Alt+T keybinding and the lists xdg-terminal-exec reads
+  has_desktop && command -v ghostty > /dev/null && run ghostty-terminal ghostty_terminal set
 
   # Their makers' own downloads, when that's also the latest version. It's much faster than building them here.
   # pspy and traitor run on other machines, so they come ready for each kind. These don't need the system's packages, so they start right away.
@@ -1098,7 +1114,7 @@ hacking-lab add ai        Add a pack, an app or a tool
 hacking-lab info          What's installed, and how to use it
 hacking-lab status        What worked and what failed
 hacking-lab look          Set the wallpaper and theme again
-hacking-lab default-look  Go back to your system's own wallpaper and theme
+hacking-lab default-look  Go back to your system's own wallpaper, theme and Ctrl+Alt+T
 hacking-lab guide         Instructions for your AI agent, to connect your AI add-ons
 E
 }
@@ -1211,7 +1227,7 @@ open(data + "/menu.tsv", "w").write("\n".join(table) + "\n")
 
 # The menu in the top bar: the lab's categories in order, then the apps it adds, then everything else under "Ubuntu Apps" or "Other Apps"
 everyday = ["obsidian.desktop", "org.keepassxc.KeePassXC.desktop", "com.microsoft.VSCode.desktop", "code.desktop",
-            "code_code.desktop", "chromium_chromium.desktop", "chromium.desktop"]
+            "code_code.desktop", "chromium_chromium.desktop", "chromium.desktop", "com.mitchellh.ghostty.desktop"]
 ai_apps = ["t3code.desktop"]      # it has its own window and icon, so its own entry goes in the AI category
 if os.path.exists("/usr/share/applications/t3code.desktop"):
     folders.setdefault("AI", [])
@@ -1297,6 +1313,66 @@ home_page() {   # the page Firefox opens on. firefox_home points Firefox at it.
   theme_files || { echo "Couldn't download the homepage."; return 1; }
   mkdir -p "$TOOLS"; sed "s|__HOME__|$HOME|g" "$THEME/theme/home.html" > "$TOOLS/home.html"
 }
+ghostty_terminal() {   # ghostty_terminal [set|reset]   Ghostty opens for Ctrl+Alt+T and as the default terminal
+  local f conf=${XDG_CONFIG_HOME:-$HOME/.config} id=com.mitchellh.ghostty.desktop
+  # xdg-terminal-exec (Ubuntu 25.04 and newer, and the Apps menu) opens the first terminal these list
+  for f in "$conf/ubuntu-xdg-terminals.list" "$conf/xdg-terminals.list"; do
+    if [ "$1" = reset ]; then
+      [ -e "$f" ] && grep -qxF "$id" "$f" || continue
+      { grep -vxF "$id" "$f" || true; } > "$f.new"; mv "$f.new" "$f"; [ -s "$f" ] || rm -f "$f"
+    else
+      grep -qxF "$id" "$f" 2>/dev/null && continue
+      mkdir -p "${f%/*}"; { echo "$id"; [ ! -e "$f" ] || cat "$f"; } > "$f.new" && mv "$f.new" "$f"
+    fi
+  done
+  command -v gsettings > /dev/null || return 0
+  local s=org.gnome.settings-daemon.plugins.media-keys
+  gsettings list-schemas 2>/dev/null | grep -qx "$s" || return 0
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+  if gsettings writable $s terminal > /dev/null 2>&1; then      # Ubuntu's GNOME checks this one for Ctrl+Alt+T
+    if [ "$1" = reset ]; then gsettings reset $s terminal; else gsettings set $s terminal "['$(command -v ghostty)']"; fi
+    return 0
+  fi
+  python3 -I - "$1" "$STATE/ghostty-shortcut" "$(command -v ghostty)" <<'PY'      # no terminal key, so it's a custom keybinding
+import ast, json, os, re, subprocess, sys
+mode, state, exe = sys.argv[1], sys.argv[2], sys.argv[3]
+base = "org.gnome.settings-daemon.plugins.media-keys"
+sch = base + ".custom-keybinding:"
+kb = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
+def get(*a):
+    r = subprocess.run(["gsettings", "get", *a], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+def set_(*a): subprocess.run(["gsettings", "set", *a], check=True)
+def paths():
+    raw = re.sub(r"^@as\s*", "", get(base, "custom-keybindings") or "")
+    try: return ast.literal_eval(raw) if raw else []
+    except (SyntaxError, ValueError): return []
+def text(v): return v[1:-1] if v and len(v) > 1 and v[0] == "'" else (v or "")
+old = json.load(open(state)) if os.path.exists(state) else None
+p = old["path"] if old else None
+if mode == "set": os.makedirs(os.path.dirname(state), exist_ok=True)
+if mode == "reset":
+    if old:
+        if old.get("added"): set_(base, "custom-keybindings", str([x for x in paths() if x != p]))
+        else:
+            set_(sch + p, "name", old["name"]); set_(sch + p, "command", old["command"])
+        os.remove(state)
+    sys.exit(0)
+if not old:
+    for x in paths():
+        if text(get(sch + x, "binding")) == "<Control><Alt>t":
+            p = x; old = {"path": p, "name": get(sch + p, "name"), "command": get(sch + p, "command"), "added": False}
+            break
+if not old:      # nothing on that key yet, so one of our own
+    p = kb + "/hacking-lab-ghostty/"
+    old = {"path": p, "added": True}
+    if p not in paths(): set_(base, "custom-keybindings", str(paths() + [p]))
+    set_(sch + p, "name", "Terminal"); set_(sch + p, "binding", "<Control><Alt>t")
+json.dump(old, open(state, "w"))
+set_(sch + p, "command", exe)
+PY
+}
+
 fastfetch_logo() {  # fastfetch_logo [set|force|reset]   our flask in fastfetch, unless the user has their own design
   local conf=${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch art=$HOME/.local/share/hacking-lab/flask.txt f
   for f in "$conf"/config.json*; do
@@ -1312,10 +1388,13 @@ look() {  # look [set|force|reset]   "set" only does it once, so an update never
   export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
   command -v gsettings > /dev/null || return 0
   [ "$1" != set ] || [ ! -e "$STATE/look-done" ] || { echo "Already set once, so left alone."; return 0; }
-  PIC=$HOME/.local/share/backgrounds/dot-field.jpg TERM_APP=org.gnome.Ptyxis.desktop
-  if ! command -v ptyxis > /dev/null; then
-    TERM_APP=org.gnome.Terminal.desktop
-    command -v gnome-terminal > /dev/null || ! command -v kgx > /dev/null || TERM_APP=org.gnome.Console.desktop
+  PIC=$HOME/.local/share/backgrounds/dot-field.jpg TERM_APP=com.mitchellh.ghostty.desktop
+  if [ ! -e "/usr/share/applications/$TERM_APP" ]; then     # Ghostty's own entry, or the desktop's terminal when it isn't here
+    TERM_APP=org.gnome.Ptyxis.desktop
+    if ! command -v ptyxis > /dev/null; then
+      TERM_APP=org.gnome.Terminal.desktop
+      command -v gnome-terminal > /dev/null || ! command -v kgx > /dev/null || TERM_APP=org.gnome.Console.desktop
+    fi
   fi
   FIREFOX_APP=firefox_firefox.desktop     # Ubuntu's snap. The others have a normal package.
   if [ ! -e /var/lib/snapd/desktop/applications/$FIREFOX_APP ]; then
@@ -1527,18 +1606,19 @@ write_report() {   # "hacking-lab info" shows it
       echo "- Burp, Ghidra and Wireshark open in their own windows. Start them from here: \`~/BurpSuite/BurpSuite\`, \`ghidra\` or \`wireshark\`."
       echo "- Other machines can't connect to a listener in WSL unless you turn on mirrored networking in WSL's settings on Windows, and allow it in Windows' firewall."
     elif [ -n "$SERVER" ]; then
-      echo "- This is a server setup, so there's nothing that needs a window: no Burp Suite, Ghidra, CyberChef, firepwn, BloodHound, MobSF or Juice Shop. To add them: \`bash ~/.hacking-lab/repo/setup.sh --tools\`."
+      echo "- This is a server setup, so there's nothing that needs a window: no Ghostty, Burp Suite, Ghidra, CyberChef, firepwn, BloodHound, MobSF or Juice Shop. To add them: \`bash ~/.hacking-lab/repo/setup.sh --tools\`."
       echo "- Nothing was opened to the internet, and your firewall is the way you left it. If you don't have one, anyone can reach a listener like ligolo-proxy or Sliver as soon as you start it."
       echo "- Keep a scan running when you disconnect: start it inside \`tmux\`, and get back to it with \`tmux attach\`."
       echo "- \`tshark\` is Wireshark for the terminal. It can see the network once you've logged out and back in."
     else echo "- Wireshark can see your network once you've logged out and back in."; fi
     echo "- Running an exploit you downloaded? Go into its folder and put \`sandbox\` in front of the command. See \`sandbox --help\`."
+    [ ! -e /usr/bin/ghostty ] || [ -n "$SERVER" ] || echo "- Ctrl+Alt+T opens Ghostty. Another default terminal: \`sudo update-alternatives --config x-terminal-emulator\`, and the keybinding in Settings > Keyboard."
     [ ! -e "$STATE/safe-chain-on" ] || echo "- Safe Chain checks what you install with pip and npm for malware. Turn it off with \`safe-chain teardown\`, and back on with \`safe-chain setup\`."
     if [ "$MODE" = fresh ]; then
       echo "- Remove the menu: delete \`~/.local/share/applications/lab-*\` and \`~/.config/menus/gnome-applications.menu\`."
       echo "- Firefox opens on \`~/tools/home.html\`. To pick another page: Firefox's Settings, then Home."
       echo "- Get Firefox's own first-run screens and settings back: \`sudo rm /etc/firefox/policies/policies.json\`."
-      echo "- Go back to $OS's own wallpaper, theme, menu style, fastfetch logo and scrolling: \`hacking-lab default-look\`."
+      echo "- Go back to $OS's own wallpaper, theme, menu style, fastfetch logo, scrolling and Ctrl+Alt+T shortcut: \`hacking-lab default-look\`."
     fi
     if want zsh; then
       echo "- Your terminal uses zsh. To go back to bash: \`chsh -s /bin/bash\`, then log out and back in."
@@ -1575,7 +1655,7 @@ SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 # Every step, by what it's for. A number is about how many seconds it takes, when that's a lot, so the bar moves evenly.
 GROUPS = [
     ("System", "system-packages:120 docker:30 sandbox-rule burp-browser own-copy shell-path pip go:8"),
-    ("Your desktop", "look homepage fastfetch menu-first-pass menu firefox-home remove-bloat:15 zsh"),
+    ("Your desktop", "look homepage fastfetch menu-first-pass menu firefox-home remove-bloat:15 zsh ghostty:20 ghostty-terminal"),
     ("Protection", "sandbox safe-chain:20 safe-chain-on"),
     ("Recon", "subfinder:35 httpx:4 katana:4 interactsh:15 nuclei:110 nuclei-templates:9 hakoriginfinder surf:20 chromium:20"),
     ("Web and APIs", "burp:50 ffuf dirsearch:9 sqlmap ssrfmap:7 badsecrets:18 recollapse reset-tolkien:15 malicious-pdf phpggc ysoserial:20 "
@@ -1597,7 +1677,8 @@ for title, names in GROUPS:
     for n in names.split():
         n, _, w = n.partition(":")
         if not FRESH and n in "look homepage fastfetch menu-first-pass menu firefox-home remove-bloat".split(): continue
-        if SERVER and n in "burp-browser burp ghidra ghidra-native cyberchef firepwn juice-shop bloodhound mobsf".split(): continue
+        if SERVER and n in "burp-browser burp ghidra ghidra-native cyberchef firepwn juice-shop bloodhound mobsf ghostty ghostty-terminal".split(): continue
+        if n == "ghostty-terminal" and not DESKTOP: continue
         if n in PICKED and not set(PICKED[n].split()) & set(PICKS) or n == "zsh" and not FRESH and n not in PICKS: continue
         STEPS[n], TITLE[n] = int(w or 2), title
 
@@ -1922,7 +2003,7 @@ case ${1:-} in
   --menu)   build_menu ;;
   --lab)    shift; lab "$@" ;;
   --look)   mkdir -p "$STATE"; look force; fastfetch_logo force ;;
-  --default-look|--ubuntu-look) look reset; fastfetch_logo reset ;;
+  --default-look|--ubuntu-look) look reset; fastfetch_logo reset; ghostty_terminal reset ;;
   --status) if can_draw && [ -e "$STATE/lock" ] && ! flock -n "$STATE/lock" true; then screen watch; else show_status; fi ;;
   *)        sed -n '2,/^# Logs:/p' "$SELF"; exit 1 ;;
 esac

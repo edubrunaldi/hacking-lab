@@ -92,7 +92,7 @@ Burp, Ghidra and Wireshark open in their own windows on Windows 11, and on Windo
 
 A VPS is good for long scans, and for listeners the internet can reach. Get one with Ubuntu 24.04 or newer, or Debian 13. Then [run the script](#with-the-script-recommended) over SSH. It sees that there's no desktop and installs the **server** setup, or you can ask for it yourself with `bash setup.sh --server`.
 
-You get every tool that works in a terminal, with `tshark` in place of Wireshark. It leaves out Burp Suite, Ghidra, CyberChef, firepwn, BloodHound, MobSF and Juice Shop, because you use those in a window or a browser. The collectors for BloodHound are still there.
+You get every tool that works in a terminal, with `tshark` in place of Wireshark. It leaves out Ghostty, Burp Suite, Ghidra, CyberChef, firepwn, BloodHound, MobSF and Juice Shop, because you use those in a window or a browser. The collectors for BloodHound are still there.
 
 - **Logged in as root?** Most companies start you off that way. The setup gives you the commands to make a normal user who can log in with the same SSH key.
 - **Size.** We suggest 4 GB of memory and 40 GB of disk. With less than about 3 GB of memory, building the tools can run out, so the setup first gives you a command that adds swap.
@@ -108,7 +108,7 @@ You don't have to install all of this by hand. [setup.sh](setup.sh) installs the
 
 There are three ways to set it up:
 
-- **Fresh lab** - Best for a new VM. You get every tool, plus an Apps menu sorted by category like Kali's, zsh, a wallpaper, a dark theme, scrolling that moves the way a Mac's does, and a Firefox that opens straight to a homepage with the links you'll use most. It also removes apps you don't need in a lab, like the office suite, email, music and games. [See what it looks like](#what-a-fresh-lab-looks-like).
+- **Fresh lab** - Best for a new VM. You get every tool, plus an Apps menu sorted by category like Kali's, zsh, a wallpaper, a dark theme, scrolling that moves the way a Mac's does, and a Firefox that opens straight to a homepage with the links you'll use most. Ctrl+Alt+T opens [Ghostty](https://ghostty.org), the terminal the lab uses. It also removes apps you don't need in a lab, like the office suite, email, music and games. [See what it looks like](#what-a-fresh-lab-looks-like).
 - **Tools only** - Installs every tool, turns on [Safe Chain](#built-in-protection) in your terminal, and leaves the rest of your system alone. This is the one for WSL.
 - **Server** - Only the tools that work in a terminal, for a [VPS](#on-a-vps) or any machine without a desktop.
 
@@ -248,6 +248,7 @@ The lab comes with these [wallpapers](wallpapers), all 4K, and starts with the f
 - [Go](https://go.dev/doc/install) - Many of the tools below are written in it.
 - [pipx](https://pipx.pypa.io) - Installs each Python tool in its own space, so they don't break each other.
 - [tmux](https://github.com/tmux/tmux) - Many terminals in one window, and they keep running if you disconnect.
+- [Ghostty](https://ghostty.org) - A fast terminal emulator. It's the default terminal: Ctrl+Alt+T opens it, and it's what `x-terminal-emulator` and the Apps menu's terminal launch. Ubuntu 26.04 and newer have it in their packages; on Ubuntu 24.04, Debian 13 and Linux Mint it comes from the [community .deb](https://github.com/mkasberg/ghostty-ubuntu) that the Ghostty site links to. It needs a desktop, so a server doesn't get it.
 - [jq](https://jqlang.org) - Reads and filters JSON.
 - [dig](https://bind9.readthedocs.io/en/latest/manpages.html#dig-dns-lookup-utility) - Looks up DNS records. Part of BIND.
 - [OpenVPN](https://openvpn.net/community-docs/) - Connects you to Hack The Box and other labs.
