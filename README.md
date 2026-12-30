@@ -126,7 +126,7 @@ This is the easiest way. Open a terminal in your VM, WSL or VPS and paste this i
 
 ```bash
 sudo apt update; sudo apt install -y git python3
-git clone https://github.com/haccer/hacking-lab.git
+git clone https://github.com/edubrunaldi/hacking-lab.git
 cd hacking-lab && bash setup.sh
 ```
 
@@ -164,7 +164,7 @@ The agent runs on your own computer and sets up the VM from there, so you don't 
 2. On your own computer, [install Claude Code](https://code.claude.com/docs/en/setup). Then download this repo and start it:
 
    ```bash
-   git clone https://github.com/haccer/hacking-lab.git
+   git clone https://github.com/edubrunaldi/hacking-lab.git
    cd hacking-lab
    claude
    ```
